@@ -48,8 +48,14 @@ export async function assertImageSignatures(files) {
   }
 }
 
+export function collectFiles(files) {
+  if (!files) return [];
+  if (Array.isArray(files)) return files.filter(Boolean);
+  return Object.values(files).flat().filter(Boolean);
+}
+
 export async function removeFiles(files = []) {
-  await Promise.all(files.map(async (file) => {
+  await Promise.all(collectFiles(files).map(async (file) => {
     const target = typeof file === "string" ? file : file?.path;
     if (!target) return;
     await fs.rm(target, { force: true });

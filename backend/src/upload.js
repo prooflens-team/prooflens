@@ -3,14 +3,14 @@ import { randomUUID } from "node:crypto";
 import multer from "multer";
 import { ApiError } from "./errors.js";
 
-const ALLOWED_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 
 export function createUploader(config) {
   const storage = multer.diskStorage({
     destination: (_req, _file, callback) => callback(null, config.uploadDir),
     filename: (_req, file, callback) => {
       const extension = path.extname(file.originalname).toLowerCase();
-      const safe = ALLOWED_EXTENSIONS.has(extension) ? extension : "";
+      const safe = IMAGE_EXTENSIONS.has(extension) ? extension : "";
       callback(null, `${randomUUID()}${safe}`);
     },
   });
@@ -20,10 +20,12 @@ export function createUploader(config) {
     limits: {
       fileSize: config.maxImageBytes,
       files: config.maxImages,
+      fields: config.maxFields ?? 8,
+      fieldSize: config.maxFieldBytes ?? 1_000_000,
     },
     fileFilter: (_req, file, callback) => {
       const extension = path.extname(file.originalname).toLowerCase();
-      if (extension && !ALLOWED_EXTENSIONS.has(extension)) {
+      if (extension && !IMAGE_EXTENSIONS.has(extension)) {
         callback(new ApiError(400, "INVALID_INPUT", "PNG, JPEG, WebP 이미지만 업로드할 수 있습니다."));
         return;
       }
