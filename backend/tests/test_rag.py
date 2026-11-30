@@ -140,6 +140,28 @@ def test_invalid_evidence_id(
         verify_claim("c1", "테스트 광고 주장")
 
 
+@patch("rag.verifier.client.models.generate_content")
+@patch("rag.verifier.search_evidence")
+def test_mixed_evidence_ids_keep_real_sources(
+    mock_search,
+    mock_generate
+):
+
+    mock_search.return_value = [MOCK_EVIDENCE]
+
+    mock_generate.return_value = mock_response(
+        "SUPPORTED",
+        ["TEST001", "FAKE999"]
+    )
+
+    result = verify_claim("c1", "테스트 광고 주장")
+
+    assert result["status"] == "SUPPORTED"
+    assert [source["url"] for source in result["sources"]] == [
+        MOCK_EVIDENCE["url"]
+    ]
+
+
 # 11. 근거 없는 SUPPORTED 판정 차단
 @patch("rag.verifier.client.models.generate_content")
 @patch("rag.verifier.search_evidence")

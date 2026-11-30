@@ -362,11 +362,17 @@ def verify_claim(
         response.text
     )
 
-    # 6. 실제 검색된 근거자료 ID 검증
+    # 6. 실제 검색된 근거자료 ID만 출처로 사용
     evidence_map = {
         item["id"]: item
         for item in evidence
     }
+
+    valid_ids = [
+        evidence_id
+        for evidence_id in verification.evidenceIds
+        if evidence_id in evidence_map
+    ]
 
     invalid_ids = [
         evidence_id
@@ -375,25 +381,28 @@ def verify_claim(
     ]
 
     if invalid_ids:
-
-        raise RuntimeError(
-            "AI가 존재하지 않는 근거자료 ID를 반환했습니다."
+        print(
+            f"[EVIDENCE ID] 검색 결과에 없는 ID {len(invalid_ids)}개 제외",
+            file=sys.stderr,
+            flush=True
         )
 
     if (
         verification.status in ["SUPPORTED", "CONFLICT"]
-        and not verification.evidenceIds
+        and not valid_ids
     ):
 
         raise RuntimeError(
-            "검증 판정에 필요한 근거자료가 없습니다."
+            "AI가 존재하지 않는 근거자료 ID를 반환했습니다."
+            if invalid_ids
+            else "검증 판정에 필요한 근거자료가 없습니다."
         )
 
     # 7. 실제 DB 자료에서 출처 정보 구성
     sources = []
     seen_urls = set()
 
-    for evidence_id in verification.evidenceIds:
+    for evidence_id in valid_ids:
 
         document = evidence_map[evidence_id]
 

@@ -158,6 +158,25 @@ def build_check_before_buy(ad, verified_claims, include_date_checks=True):
     return list(dict.fromkeys(check_before_buy))
 
 
+def unverifiable_claim(claim_id, claim_text):
+    """한 주장의 검증 실패를 전체 분석 실패로 올리지 않습니다."""
+
+    return {
+        "id": claim_id,
+        "text": claim_text,
+        "status": "UNVERIFIABLE",
+        "summary": "시스템 오류로 검증하지 못했습니다.",
+        "detail": (
+            "Gemini API의 일시적인 오류로 "
+            "광고 주장 검증을 완료하지 못했습니다. "
+            "이는 근거자료가 부족하거나 "
+            "광고 주장이 허위라는 의미가 아닙니다. "
+            "잠시 후 다시 분석해 주세요."
+        ),
+        "sources": []
+    }
+
+
 def raise_if_cost_stop(error):
     """인증 오류와 사용량 초과는 다음 주장을 호출하지 않습니다."""
 
@@ -221,25 +240,20 @@ def analyze_claims(data):
 
             print(
                 f"[RAG PARTIAL ERROR] "
-                f"{claim_id}: {error}",
+                f"{claim_id}: {type(error).__name__}",
                 file=sys.stderr,
                 flush=True
             )
 
-            result = {
-                "id": claim_id,
-                "text": claim_text,
-                "status": "UNVERIFIABLE",
-                "summary": "시스템 오류로 검증하지 못했습니다.",
-                "detail": (
-                    "Gemini API의 일시적인 오류로 "
-                    "광고 주장 검증을 완료하지 못했습니다. "
-                    "이는 근거자료가 부족하거나 "
-                    "광고 주장이 허위라는 의미가 아닙니다. "
-                    "잠시 후 다시 분석해 주세요."
-                ),
-                "sources": []
-            }
+            result = unverifiable_claim(claim_id, claim_text)
+
+        except Exception as error:
+            print(
+                f"[RAG PARTIAL ERROR] {claim_id}: {type(error).__name__}",
+                file=sys.stderr,
+                flush=True
+            )
+            result = unverifiable_claim(claim_id, claim_text)
 
         elapsed = time.perf_counter() - claim_start
 
