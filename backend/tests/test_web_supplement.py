@@ -1,122 +1,52 @@
+"""Regression tests for retrieval BEFORE the verdict (no live APIs)."""
+import json
+from types import SimpleNamespace
 from unittest.mock import patch
-from rag.run_rag import supplement_web_evidence
+import pytest
+from rag.verifier import verify_claim, GeminiVerificationError
+from rag.evidence_policy import assess_evidence, merge_evidence
 
+DB = dict(id='E1', title='제품 연구', publisher='기관', year=2025, url='https://example.org/db', content='시험 결과', sourceType='research', similarity=.85, productMatch=True)
+WEB = dict(title='시험성적서', publisher='기관', year=None, url='https://example.org/web', content='웹 시험 결과', sourceType='web')
+AD = {'productName':'테스트 제품'}
 
-def make_claim(status):
-    return {
-        "id": "c1",
-        "text": "피부 저자극 테스트 완료",
-        "status": status,
-        "summary": "테스트 요약",
-        "detail": "기존 검증 결과",
-        "sources": []
-    }
+def test_gate():
+    assert not assess_evidence([], AD, '효능')[0]
+    assert not assess_evidence([dict(DB, sourceType='manufacturer')], AD, '효능')[0]
+    assert not assess_evidence([DB, dict(DB, id='E2', url='https://example.org/2', productMatch=False)], AD, '효능')[0]
+    assert assess_evidence([DB, dict(DB, id='E2', url='https://example.org/2')], AD, '효능')[0]
 
+def test_duplicate_url():
+    assert len(merge_evidence([DB], [dict(WEB, url=DB['url']+'/')])) == 1
 
-def make_web_result():
-    return {
-        "detail": "외부 검색 테스트 자료",
-        "sources": [
-            {
-                "title": "테스트 자료",
-                "publisher": "테스트 기관",
-                "year": None,
-                "url": "https://example.com/test"
-            }
-        ]
-    }
+@pytest.mark.parametrize('database', [[], [DB]])
+def test_web_before_verdict(database):
+    calls=[]
+    def search(*args):
+        calls.append('db'); return database
+    def web(*args):
+        calls.append('web'); return {'evidence':[WEB]}
+    def generate(data):
+        calls.append('gemini')
+        doc=next(d for d in data['evidence'] if d['origin']=='tavily')
+        assert doc['content']==WEB['content']
+        return SimpleNamespace(text=json.dumps(dict(status='SUPPORTED', summary='시험 확인', detail='시험 확인', evidenceIds=[doc['id']])))
+    with patch('rag.verifier.search_contextual_evidence', side_effect=search), patch('rag.verifier.search_web_evidence', side_effect=web), patch('rag.verifier.generate_with_retry', side_effect=generate):
+        result=verify_claim('c1','효능',AD)
+    assert calls==['db','web','gemini']
+    assert result['status']=='SUPPORTED' and result['sources'][0]['url']==WEB['url']
 
+def test_sufficient_skips_web():
+    with patch('rag.verifier.search_contextual_evidence', return_value=[DB,dict(DB,id='E2',url='https://example.org/2')]), patch('rag.verifier.search_web_evidence') as web, patch('rag.verifier.generate_with_retry', return_value=SimpleNamespace(text=json.dumps(dict(status='SUPPORTED',summary='ok',detail='ok',evidenceIds=['E1'])))):
+        verify_claim('c1','효능',AD)
+    web.assert_not_called()
 
-# 판정 불가인 경우 외부 검색 실행
-@patch("rag.run_rag.search_web_evidence")
-def test_unverifiable_search(mock_search):
-    mock_search.return_value = make_web_result()
+def test_web_failure_falls_back():
+    with patch('rag.verifier.search_contextual_evidence',return_value=[DB]), patch('rag.verifier.search_web_evidence',side_effect=TimeoutError), patch('rag.verifier.generate_with_retry',return_value=SimpleNamespace(text=json.dumps(dict(status='INSUFFICIENT',summary='ok',detail='ok',evidenceIds=['E1'])))) as generate:
+        assert verify_claim('c1','효능',AD)['status']=='INSUFFICIENT'
+    assert generate.call_args.args[0]['evidence'][0]['id']=='E1'
 
-    claims = [make_claim("UNVERIFIABLE")]
-    result = supplement_web_evidence(claims, {})
-
-    mock_search.assert_called_once()
-    assert "외부 웹 검색 결과:" in result[0]["detail"]
-    assert len(result[0]["sources"]) == 1
-
-
-# 다른 판정에서는 외부 검색 미실행
-@patch("rag.run_rag.search_web_evidence")
-def test_other_status_skipped(mock_search):
-    claims = [
-        make_claim("SUPPORTED"),
-        make_claim("CONFLICT"),
-        make_claim("INSUFFICIENT")
-    ]
-
-    supplement_web_evidence(claims, {})
-
-    mock_search.assert_not_called()
-
-
-# 외부 검색 이후 기존 판정 유지
-@patch("rag.run_rag.search_web_evidence")
-def test_status_preserved(mock_search):
-    mock_search.return_value = make_web_result()
-
-    claims = [make_claim("UNVERIFIABLE")]
-    result = supplement_web_evidence(claims, {})
-
-    assert result[0]["status"] == "UNVERIFIABLE"
-
-
-# 외부 검색 결과가 없는 경우
-@patch("rag.run_rag.search_web_evidence")
-def test_no_web_results(mock_search):
-    mock_search.return_value = None
-
-    claims = [make_claim("UNVERIFIABLE")]
-    result = supplement_web_evidence(claims, {})
-
-    assert result[0]["detail"] == "기존 검증 결과"
-    assert result[0]["sources"] == []
-
-
-# 외부 API 오류 발생 시 기존 결과 유지
-@patch("rag.run_rag.search_web_evidence")
-def test_web_search_error(mock_search):
-    mock_search.side_effect = TimeoutError("API timeout")
-
-    claims = [make_claim("UNVERIFIABLE")]
-    result = supplement_web_evidence(claims, {})
-
-    assert result[0]["status"] == "UNVERIFIABLE"
-    assert result[0]["detail"] == "기존 검증 결과"
-
-
-# 기존 근거자료와 중복되는 URL 제외
-@patch("rag.run_rag.search_web_evidence")
-def test_duplicate_source(mock_search):
-    mock_search.return_value = make_web_result()
-
-    claim = make_claim("UNVERIFIABLE")
-    claim["sources"] = make_web_result()["sources"]
-
-    result = supplement_web_evidence([claim], {})
-
-    assert len(result[0]["sources"]) == 1
-
-
-# 여러 판정 불가 주장 처리
-@patch("rag.run_rag.search_web_evidence")
-def test_multiple_claims(mock_search):
-    mock_search.return_value = make_web_result()
-
-    claims = [
-        make_claim("UNVERIFIABLE"),
-        make_claim("SUPPORTED"),
-        make_claim("UNVERIFIABLE")
-    ]
-
-    result = supplement_web_evidence(claims, {})
-
-    assert mock_search.call_count == 2
-    assert len(result) == 3
-    assert len(result[0]["sources"]) == 1
-    assert len(result[1]["sources"]) == 0
-    assert len(result[2]["sources"]) == 1
+def test_gemini_failure_after_web():
+    with patch('rag.verifier.search_contextual_evidence',return_value=[]), patch('rag.verifier.search_web_evidence',return_value={'evidence':[WEB]}) as web, patch('rag.verifier.generate_with_retry',side_effect=GeminiVerificationError('503')):
+        with pytest.raises(GeminiVerificationError): verify_claim('c1','효능',AD)
+    web.assert_called_once()

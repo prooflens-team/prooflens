@@ -2,16 +2,22 @@ import json
 import sys
 import time
 
-from concurrent.futures import ThreadPoolExecutor
+from google.genai import errors
 
 if __package__:
     from .verifier import verify_claim, GeminiVerificationError
-    from .ad_context import review_ad_context
-    from .web_search import search_web_evidence
+    from .ad_context import review_ad_context, split_ad_review
 else:
     from verifier import verify_claim, GeminiVerificationError
-    from ad_context import review_ad_context
-    from web_search import search_web_evidence
+    from ad_context import review_ad_context, split_ad_review
+
+CLAIM_METADATA = (
+    "claimType",
+    "sourceIds",
+    "testIds",
+    "conditions",
+    "timestamps",
+)
 
 
 def validate_input(data):
@@ -67,19 +73,51 @@ def validate_input(data):
     return ad, claims
 
 
-def build_check_before_buy(ad, verified_claims):
+def merge_verified_claims(original_claims, verified_claims):
+    """RAG 판정은 유지하고 원본 주장의 부가 정보는 claim.id로 다시 붙입니다."""
+
+    verified_by_id = {}
+
+    for claim in verified_claims:
+        if isinstance(claim, dict) and isinstance(claim.get("id"), str):
+            verified_by_id[claim["id"]] = claim
+
+    merged = []
+
+    for original in original_claims:
+        verified = verified_by_id.get(original.get("id"))
+        if verified is None:
+            continue
+
+        item = dict(verified)
+
+        for field in CLAIM_METADATA:
+            if field in original and original[field] is not None:
+                item[field] = original[field]
+
+        merged.append(item)
+
+    return merged
+
+
+def build_check_before_buy(ad, verified_claims, include_date_checks=True):
     """광고 정보와 검증 결과를 기반으로 구매 전 확인사항을 생성합니다."""
 
     check_before_buy = []
 
     # 1. 광고 자체 시험 정보 검토
-    context_findings = review_ad_context(ad)
+    context_findings = review_ad_context(
+        ad,
+        include_date_checks=include_date_checks,
+    )
+
     check_before_buy.extend(context_findings)
 
     # 2. 외부 근거 검증 결과 확인
     statuses = {
         claim["status"]
         for claim in verified_claims
+        if claim.get("summary") != "시스템 오류로 검증하지 못했습니다."
     }
 
     if "INSUFFICIENT" in statuses:
@@ -106,6 +144,9 @@ def build_check_before_buy(ad, verified_claims):
             "실제 구매할 제품과 동일한지 확인하세요."
         )
 
+    if any(c.get("summary") == "시스템 오류로 검증하지 못했습니다." for c in verified_claims):
+        check_before_buy.append("시스템 오류로 검증하지 못한 주장은 다시 분석하세요.")
+
     # 3. 구체적인 광고 주장이 없는 경우
     if not verified_claims:
         check_before_buy.append(
@@ -117,62 +158,23 @@ def build_check_before_buy(ad, verified_claims):
     return list(dict.fromkeys(check_before_buy))
 
 
-def supplement_web_evidence(claims, ad):
-    """판정 불가 주장에 외부 웹 참고자료를 추가합니다."""
+def raise_if_cost_stop(error):
+    """인증 오류와 사용량 초과는 다음 주장을 호출하지 않습니다."""
 
-    targets = [
-        claim for claim in claims
-        if claim.get("status") == "UNVERIFIABLE"
-        and claim.get("summary")
-        != "시스템 오류로 검증하지 못했습니다."
-    ]
+    try:
+        code = int(getattr(error, "code", None))
+    except (TypeError, ValueError):
+        return
 
-    if not targets:
-        return claims
+    if code in (401, 403):
+        raise RuntimeError(
+            "AI API 인증 또는 접근 권한을 확인해주세요."
+        ) from error
 
-    def supplement(claim):
-
-        try:
-            result = search_web_evidence(
-                claim["text"],
-                ad
-            )
-
-            if not result:
-                return
-
-            claim["detail"] = (
-                claim.get("detail", "")
-                + "\n\n외부 웹 검색 결과:\n"
-                + "아래 자료는 추가 참고자료이며, "
-                + "광고 주장의 사실 여부가 검증된 것은 아닙니다.\n"
-                + result["detail"]
-            )
-
-            sources = claim.setdefault("sources", [])
-
-            existing_urls = {
-                source.get("url")
-                for source in sources
-            }
-
-            for source in result["sources"]:
-                if source["url"] not in existing_urls:
-                    sources.append(source)
-                    existing_urls.add(source["url"])
-
-        except Exception as error:
-            print(
-                f"[WEB SUPPLEMENT ERROR] {error}",
-                file=sys.stderr,
-                flush=True
-            )
-
-    # 최대 5개 주장에 대해 동시에 외부 검색
-    with ThreadPoolExecutor(max_workers=5) as executor:
-        list(executor.map(supplement, targets))
-
-    return claims
+    if code == 429:
+        raise RuntimeError(
+            "AI API 요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요."
+        ) from error
 
 
 def analyze_claims(data):
@@ -208,8 +210,12 @@ def analyze_claims(data):
                 claim_id=claim_id,
                 claim_text=claim_text,
                 ad=ad,
-                claim=claim
+                claim=claim,
+                include_date_checks=False,
             )
+        except errors.APIError as error:
+            raise_if_cost_stop(error)
+            raise
 
         except GeminiVerificationError as error:
 
@@ -246,46 +252,23 @@ def analyze_claims(data):
 
         return result
 
-    # 3. 최대 3개 광고 주장 병렬 검증
-    verification_start = time.perf_counter()
+    # Sequential execution preserves develop cost-stop semantics.
+    verified_claims = [process_claim(claim) for claim in claims]
+    verified_claims = merge_verified_claims(claims, verified_claims)
+    _, date_review = split_ad_review(ad)
 
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        verified_claims = list(
-            executor.map(process_claim, claims)
-        )
-
-    print(
-        f"[TIME] 병렬 RAG 검증 시간: "
-        f"{time.perf_counter() - verification_start:.2f}초",
-        file=sys.stderr,
-        flush=True
-    )
-
-    # 4. 외부 웹 검색 참고자료 보완
-    web_start = time.perf_counter()
-
-    verified_claims = supplement_web_evidence(
-        verified_claims,
-        ad
-    )
-
-    print(
-        f"[TIME] 외부 웹 검색 시간: "
-        f"{time.perf_counter() - web_start:.2f}초",
-        file=sys.stderr,
-        flush=True
-    )
-
-    # 5. 구매 전 확인사항 생성
+    # 3. 구매 전 확인사항 생성. 날짜 정합성은 통합 서버의 별도 검증이 담당합니다.
     check_before_buy = build_check_before_buy(
         ad,
-        verified_claims
+        verified_claims,
+        include_date_checks=False,
     )
 
     # 6. 최종 결과 구성
     result = {
         "ad": ad,
         "claims": verified_claims,
+        "dateReview": date_review,
         "checkBeforeBuy": check_before_buy,
         "disclaimer": (
             "본 분석은 수집된 근거자료와 광고에 표시된 "

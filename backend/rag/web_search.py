@@ -162,7 +162,10 @@ def filter_web_results(results, ad=None):
         # 일반 웹 자료는 제품 또는 브랜드 일치 필요
         if has_product_context and not trusted:
 
-            if not product_match and not brand_match:
+            if len(normalize_text(ad.get("productName"))) >= 4:
+                if not product_match:
+                    continue
+            elif not brand_match:
                 continue
 
         # 검색 결과 우선순위 계산
@@ -259,6 +262,7 @@ def search_web_evidence(claim_text, ad=None):
 
         sources = []
         details = []
+        evidence = []
 
         for result in results:
 
@@ -283,6 +287,16 @@ def search_web_evidence(claim_text, ad=None):
                 "url": result["url"]
             })
 
+            evidence.append({
+                **sources[-1],
+                "content": result["content"][:2000],
+                "sourceType": "web",
+                "origin": "tavily",
+                "searchScore": result["score"],
+                "productMatch": result["productMatch"],
+                "trustedDomain": result["trusted"],
+            })
+
             details.append(
                 f"[{source_label}] "
                 f"{result['title']}: "
@@ -305,14 +319,15 @@ def search_web_evidence(claim_text, ad=None):
 
         return {
             "detail": "\n".join(details),
-            "sources": sources
+            "sources": sources,
+            "evidence": evidence
         }
 
     except Exception as error:
 
         print(
             f"[WEB SEARCH ERROR] "
-            f"{type(error).__name__}: {error}",
+            f"{type(error).__name__}",
             file=sys.stderr,
             flush=True
         )

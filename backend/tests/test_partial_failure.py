@@ -1,8 +1,7 @@
 from unittest.mock import patch
 
 from rag.run_rag import (
-    analyze_claims,
-    supplement_web_evidence
+    analyze_claims
 )
 from rag.verifier import GeminiVerificationError
 
@@ -17,7 +16,7 @@ def test_partial_failure_preserves_results():
         ]
     }
 
-    def mock_verify(claim_id, claim_text, ad=None, claim=None):
+    def mock_verify(claim_id, claim_text, ad=None, claim=None, include_date_checks=True):
 
         if claim_id == "c2":
             raise GeminiVerificationError("503 Test Error")
@@ -35,7 +34,7 @@ def test_partial_failure_preserves_results():
         "rag.run_rag.verify_claim",
         side_effect=mock_verify
     ), patch(
-        "rag.run_rag.search_web_evidence"
+        "rag.verifier.search_web_evidence"
     ) as mock_web:
 
         result = analyze_claims(data)
@@ -53,30 +52,6 @@ def test_partial_failure_preserves_results():
         mock_web.assert_not_called()
 
 
-def test_system_error_skips_web_search():
-
-    claims = [
-        {
-            "id": "c1",
-            "text": "테스트 광고 주장",
-            "status": "UNVERIFIABLE",
-            "summary": "시스템 오류로 검증하지 못했습니다.",
-            "detail": "Gemini API 오류",
-            "sources": []
-        }
-    ]
-
-    with patch(
-        "rag.run_rag.search_web_evidence"
-    ) as mock_web:
-
-        result = supplement_web_evidence(claims, {})
-
-        mock_web.assert_not_called()
-
-        assert result == claims
-
-
 def test_all_claims_fail_gracefully():
 
     data = {
@@ -91,7 +66,7 @@ def test_all_claims_fail_gracefully():
         "rag.run_rag.verify_claim",
         side_effect=GeminiVerificationError("504 Test Error")
     ), patch(
-        "rag.run_rag.search_web_evidence"
+        "rag.verifier.search_web_evidence"
     ) as mock_web:
 
         result = analyze_claims(data)
