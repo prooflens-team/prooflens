@@ -26,6 +26,8 @@ else:
 
 if __package__:
     from .retriever import search_evidence, rerank_evidence
+    from .web_search import search_web_evidence
+    from .evidence_policy import assess_evidence, merge_evidence
     from .schemas import (
         VerificationResponse,
         EvidenceSource,
@@ -33,6 +35,8 @@ if __package__:
     )
 else:
     from retriever import search_evidence, rerank_evidence
+    from web_search import search_web_evidence
+    from evidence_policy import assess_evidence, merge_evidence
     from schemas import (
         VerificationResponse,
         EvidenceSource,
@@ -84,7 +88,7 @@ def generate_with_retry(input_data, max_attempts=2):
                     system_instruction=PROMPT,
                     response_mime_type="application/json",
                     response_schema=VerificationResponse,
-                    temperature=0.1
+                    temperature=0.0
                 )
             )
 
@@ -127,6 +131,11 @@ def search_contextual_evidence(claim_text, ad=None, claim=None):
         top_k=10,
         min_similarity=0.65
     )
+
+    primary_scores = {
+        item["id"]: float(item.get("similarity") or 0.0)
+        for item in primary_results
+    }
 
     # 2. 제품 및 광고 맥락 중심 검색
     context_query = build_search_query(
@@ -177,6 +186,9 @@ def search_contextual_evidence(claim_text, ad=None, claim=None):
         top_k=5
     )
 
+    for item in ranked:
+        item["claimSimilarity"] = primary_scores.get(item["id"], 0.0)
+
     # 6. 검색 결과 로그 출력
     for rank, item in enumerate(ranked, start=1):
 
@@ -196,14 +208,14 @@ def search_contextual_evidence(claim_text, ad=None, claim=None):
 
 
 
-def unverifiable_result(
+def insufficient_result(
     claim_id,
     claim_text,
     findings=None
 ):
 
     detail = (
-        "현재 PROOFLENS 데이터베이스에서 "
+        "현재 검색 가능한 데이터베이스 및 웹 자료에서 "
         "해당 광고 주장을 검증할 수 있는 "
         "관련 근거자료를 찾지 못했습니다. "
         "이는 광고 주장이 허위라는 의미는 아닙니다."
@@ -219,8 +231,8 @@ def unverifiable_result(
     return VerifiedClaim(
         id=claim_id,
         text=claim_text,
-        status="UNVERIFIABLE",
-        summary="관련 외부 근거자료를 찾지 못했습니다.",
+        status="INSUFFICIENT",
+        summary="광고 주장을 뒷받침할 외부 근거자료가 부족합니다.",
         detail=detail,
         sources=[]
     ).model_dump()
@@ -274,10 +286,22 @@ def verify_claim(
         flush=True
     )
 
+    # 3. 판정 전에 근거 충분성을 평가하고 필요한 경우 웹 검색
+    sufficient, reason = assess_evidence(evidence, ad, claim_text, claim)
+    print(f"[EVIDENCE GATE] {reason}", file=sys.stderr, flush=True)
+    web_documents = []
+    if not sufficient:
+        try:
+            web_result = search_web_evidence(claim_text, ad)
+            web_documents = (web_result or {}).get("evidence", [])
+        except Exception as error:
+            print(f"[WEB SEARCH ERROR] {type(error).__name__}", file=sys.stderr)
+    evidence = merge_evidence(evidence, web_documents)
+
     # 3. 외부 근거가 없는 경우
     if not evidence:
 
-        result = unverifiable_result(
+        result = insufficient_result(
             claim_id,
             claim_text,
             findings

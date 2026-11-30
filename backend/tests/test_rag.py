@@ -82,7 +82,7 @@ def test_no_evidence(mock_search, mock_generate):
 
     result = verify_claim("c1", "자동차 연비 개선")
 
-    assert result["status"] == "UNVERIFIABLE"
+    assert result["status"] == "INSUFFICIENT"
     assert result["sources"] == []
 
     mock_generate.assert_not_called()

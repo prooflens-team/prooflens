@@ -112,7 +112,7 @@ def test_unrelated_product_excluded():
     assert filter_web_results(results, TEST_AD) == []
 
 
-def test_matching_brand_allowed():
+def test_brand_only_excluded():
     results = [
         make_result(
             "https://example.com/test",
@@ -123,8 +123,7 @@ def test_matching_brand_allowed():
 
     filtered = filter_web_results(results, TEST_AD)
 
-    assert len(filtered) == 1
-    assert filtered[0]["brandMatch"] is True
+    assert filtered == []
 
 
 def test_matching_product_allowed():

@@ -60,7 +60,7 @@ def generate_with_retry(contents, max_attempts=2):
                     system_instruction=PROMPT,
                     response_mime_type="application/json",
                     response_schema=AnalysisResponse,
-                    temperature=0.1,
+                    temperature=0.0,
                     media_resolution=types.MediaResolution.MEDIA_RESOLUTION_HIGH
                 )
             )

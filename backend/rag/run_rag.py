@@ -2,18 +2,14 @@ import json
 import sys
 import time
 
-from concurrent.futures import ThreadPoolExecutor
-
 from google.genai import errors
 
 if __package__:
     from .verifier import verify_claim, GeminiVerificationError
     from .ad_context import review_ad_context, split_ad_review
-    from .web_search import search_web_evidence
 else:
     from verifier import verify_claim, GeminiVerificationError
     from ad_context import review_ad_context, split_ad_review
-    from web_search import search_web_evidence
 
 CLAIM_METADATA = (
     "claimType",
@@ -121,6 +117,7 @@ def build_check_before_buy(ad, verified_claims, include_date_checks=True):
     statuses = {
         claim["status"]
         for claim in verified_claims
+        if claim.get("summary") != "시스템 오류로 검증하지 못했습니다."
     }
 
     if "INSUFFICIENT" in statuses:
@@ -146,6 +143,9 @@ def build_check_before_buy(ad, verified_claims, include_date_checks=True):
             "연구에 사용된 제품, 성분 농도 및 사용 조건이 "
             "실제 구매할 제품과 동일한지 확인하세요."
         )
+
+    if any(c.get("summary") == "시스템 오류로 검증하지 못했습니다." for c in verified_claims):
+        check_before_buy.append("시스템 오류로 검증하지 못한 주장은 다시 분석하세요.")
 
     # 3. 구체적인 광고 주장이 없는 경우
     if not verified_claims:
@@ -177,64 +177,6 @@ def raise_if_cost_stop(error):
         ) from error
 
 
-def supplement_web_evidence(claims, ad):
-    """판정 불가 주장에 외부 웹 참고자료를 추가합니다."""
-
-    targets = [
-        claim for claim in claims
-        if claim.get("status") == "UNVERIFIABLE"
-        and claim.get("summary")
-        != "시스템 오류로 검증하지 못했습니다."
-    ]
-
-    if not targets:
-        return claims
-
-    def supplement(claim):
-
-        try:
-            result = search_web_evidence(
-                claim["text"],
-                ad
-            )
-
-            if not result:
-                return
-
-            claim["detail"] = (
-                claim.get("detail", "")
-                + "\n\n외부 웹 검색 결과:\n"
-                + "아래 자료는 추가 참고자료이며, "
-                + "광고 주장의 사실 여부가 검증된 것은 아닙니다.\n"
-                + result["detail"]
-            )
-
-            sources = claim.setdefault("sources", [])
-
-            existing_urls = {
-                source.get("url")
-                for source in sources
-            }
-
-            for source in result["sources"]:
-                if source["url"] not in existing_urls:
-                    sources.append(source)
-                    existing_urls.add(source["url"])
-
-        except Exception as error:
-            print(
-                f"[WEB SUPPLEMENT ERROR] {error}",
-                file=sys.stderr,
-                flush=True
-            )
-
-    # 최대 5개 주장에 대해 동시에 외부 검색
-    with ThreadPoolExecutor(max_workers=5) as executor:
-        list(executor.map(supplement, targets))
-
-    return claims
-
-
 def analyze_claims(data):
     """광고 주장별 RAG 검증 및 광고 맥락 분석을 수행합니다."""
 
@@ -249,10 +191,8 @@ def analyze_claims(data):
         flush=True
     )
 
-    verified_claims = []
-
-    # 2. 광고 주장별 검증. 인증·사용량 오류가 나면 다음 주장을 호출하지 않습니다.
-    for claim in claims:
+    # 2. 개별 광고 주장 검증 함수
+    def process_claim(claim):
 
         claim_start = time.perf_counter()
 
@@ -276,6 +216,7 @@ def analyze_claims(data):
         except errors.APIError as error:
             raise_if_cost_stop(error)
             raise
+
         except GeminiVerificationError as error:
 
             print(
@@ -300,8 +241,6 @@ def analyze_claims(data):
                 "sources": []
             }
 
-        verified_claims.append(result)
-
         elapsed = time.perf_counter() - claim_start
 
         print(
@@ -311,32 +250,21 @@ def analyze_claims(data):
             flush=True
         )
 
+        return result
+
+    # Sequential execution preserves develop cost-stop semantics.
+    verified_claims = [process_claim(claim) for claim in claims]
     verified_claims = merge_verified_claims(claims, verified_claims)
     _, date_review = split_ad_review(ad)
 
-    # 3. 외부 웹 검색 참고자료 보완
-    web_start = time.perf_counter()
-
-    verified_claims = supplement_web_evidence(
-        verified_claims,
-        ad
-    )
-
-    print(
-        f"[TIME] 외부 웹 검색 시간: "
-        f"{time.perf_counter() - web_start:.2f}초",
-        file=sys.stderr,
-        flush=True
-    )
-
-    # 4. 구매 전 확인사항 생성. 날짜 정합성은 통합 서버의 별도 검증이 담당합니다.
+    # 3. 구매 전 확인사항 생성. 날짜 정합성은 통합 서버의 별도 검증이 담당합니다.
     check_before_buy = build_check_before_buy(
         ad,
         verified_claims,
         include_date_checks=False,
     )
 
-    # 5. 최종 결과 구성
+    # 6. 최종 결과 구성
     result = {
         "ad": ad,
         "claims": verified_claims,
@@ -351,7 +279,7 @@ def analyze_claims(data):
         )
     }
 
-    # 6. 전체 처리 시간 측정
+    # 7. 전체 처리 시간 측정
     total_elapsed = time.perf_counter() - total_start
 
     print(

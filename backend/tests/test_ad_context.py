@@ -294,7 +294,7 @@ def test_no_evidence_with_ad_review(
         claim=claim
     )
 
-    assert result["status"] == "UNVERIFIABLE"
+    assert result["status"] == "INSUFFICIENT"
     assert result["sources"] == []
 
     assert "광고 자체 정보 검토" in result["detail"]
