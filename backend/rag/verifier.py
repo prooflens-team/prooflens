@@ -88,7 +88,7 @@ def generate_with_retry(input_data, max_attempts=2):
                     system_instruction=PROMPT,
                     response_mime_type="application/json",
                     response_schema=VerificationResponse,
-                    temperature=0.1
+                    temperature=0.0
                 )
             )
 
