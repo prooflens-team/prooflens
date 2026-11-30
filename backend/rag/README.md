@@ -8,7 +8,7 @@ PostgreSQL과 pgvector를 활용하여 관련 근거자료를 검색하고, Gemi
 
 광고 주장뿐만 아니라 제품명, 성분, 광고대상, 시험대상, 시험인원, 시험기간 등의 맥락 정보를 함께 고려합니다.
 
-외부 근거자료가 부족한 경우에도 광고에 표시된 시험 정보를 검토하고 소비자가 추가로 확인해야 할 사항을 제공합니다.
+외부 근거자료가 부족한 경우에도 광고에 표시된 시험 정보를 검토하고 소비자가 추가로 확인해야 할 사항을 제공합니다. 확인 불가(UNVERIFIABLE) 판정에 대해서는 Tavily API로 추가 웹 참고자료를 검색하며 기존 판정은 변경하지 않습니다.
 
 ## 2. 기술 스택
 
@@ -21,6 +21,9 @@ PostgreSQL과 pgvector를 활용하여 관련 근거자료를 검색하고, Gemi
 - Pydantic
 - NumPy
 - pytest
+- Tavily Search API
+- requests
+- concurrent.futures (ThreadPoolExecutor)
 
 ## 3. 주요 기능
 
@@ -33,6 +36,8 @@ PostgreSQL과 pgvector를 활용하여 관련 근거자료를 검색하고, Gemi
 - 광고 맥락 기반 다중 검색
 - 연구방법론 및 안전성 평가 관련 보조 검색
 - 검색 결과 중복 제거
+- 제품명 및 브랜드명 일치 여부 기반 재순위화
+- 최종 근거자료 최대 5개 선택
 
 ### 3.2 광고 주장 검증
 
@@ -56,10 +61,25 @@ PostgreSQL과 pgvector를 활용하여 관련 근거자료를 검색하고, Gemi
 ### 3.4 소비자 안내 및 시스템 안정성
 
 - 광고 맥락에 따른 구매 전 확인사항 생성
-- Gemini 서버 오류 발생 시 재시도
+- Gemini API 일시적 오류 발생 시 제한된 재시도
+- 광고 주장 최대 2개 병렬 검증 및 개별 검증 장애 대응
+- 외부 웹 검색 최대 5개 병렬 처리
 - 근거자료 검색 및 AI 검증 시간 측정
 - JSON 기반 백엔드 모듈 연동
 - 표준 출력과 표준 오류 스트림 분리
+
+### 3.5 외부 웹 참고자료 검색
+
+- Supabase 기반 RAG 검증을 우선 수행
+- UNVERIFIABLE 판정에 한하여 제품명, 브랜드명 및 주장으로 Tavily 검색
+- 검색 후보 최대 10개, 최종 참고자료 최대 3개
+- 관련성 점수 0.3 미만, 차단 도메인 및 중복 URL 제외
+- 제품 및 브랜드 일치 여부와 지정 기관 도메인에 따른 재순위화
+- 기존 판정 유지 및 상세 설명에 외부 웹 검색 결과 추가
+- 검색 실패 또는 결과 부재 시 기존 검증 결과 유지
+- 외부 검색 결과를 데이터베이스에 자동 저장하지 않음
+
+외부 웹 자료는 추가 참고자료이며 독립적인 시험성적서 또는 인증서로 검증된 자료가 아닙니다.
 
 ## 4. 광고 주장 판정 기준
 
@@ -103,6 +123,7 @@ GEMINI_MODEL=gemini-3.1-flash-lite
 GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 EMBEDDING_DIMENSION=768
 DATABASE_URL=
+TAVILY_API_KEY=
 ```
 
 API 키와 데이터베이스 접속 정보는 외부에 공개하지 않습니다.
@@ -112,7 +133,6 @@ API 키와 데이터베이스 접속 정보는 외부에 공개하지 않습니�
 ## 7. 데이터베이스 구축
 
 PostgreSQL에서 `data/schema.sql`을 실행하여 pgvector 확장 기능과 근거자료 저장 테이블을 생성합니다.
-
 다음 명령어를 실행하여 근거자료를 벡터로 변환하고 저장합니다.
 
 ```powershell
@@ -122,7 +142,7 @@ python rag/database.py
 
 공용 데이터베이스에 최신 근거자료가 이미 저장되어 있다면 ingest 작업을 생략할 수 있습니다.
 
-현재 데이터베이스에는 총 60개의 근거자료 레코드가 저장되어 있습니다.
+최종 개발 시점에 기존 60개에서 18개를 추가하여 총 78개의 근거자료 레코드가 저장된 것을 확인하였습니다. 공용 데이터베이스의 이후 변경에 따라 실제 수량은 달라질 수 있습니다.
 
 ## 8. 개별 기능 테스트
 
@@ -131,6 +151,7 @@ python rag/embedder.py
 python rag/chunker.py
 python rag/retriever.py
 python rag/verifier.py
+python rag/web_search.py
 ```
 
 `retriever.py`와 `verifier.py`는 실행 후 검증할 광고 주장을 직접 입력하는 방식으로 사용할 수 있습니다.
@@ -141,6 +162,9 @@ python rag/verifier.py
 
 ```powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$env:PYTHONIOENCODING = "utf-8"
 
 Get-Content tests/sample_analysis.json -Raw -Encoding UTF8 | python -u rag/run_rag.py
 ```
@@ -151,7 +175,16 @@ Get-Content tests/sample_analysis.json -Raw -Encoding UTF8 | python -u rag/run_r
 Get-Content tests/sample_baby_analysis.json -Raw -Encoding UTF8 | python -u rag/run_rag.py
 ```
 
-### 9.3 입출력 방식
+### 9.3 최신 통합 테스트 및 시간 측정
+
+```powershell
+Measure-Command {
+    Get-Content tests/sample_full_analysis.json -Raw -Encoding UTF8 |
+    python rag/run_rag.py | Out-Host
+}
+```
+
+### 9.4 입출력 방식
 
 `run_rag.py`는 광고 정보와 주장 목록을 표준 입력으로 전달받아 검증 결과를 JSON 형식으로 표준 출력에 반환합니다.
 
@@ -180,7 +213,7 @@ Get-Content tests/sample_baby_analysis.json -Raw -Encoding UTF8 | python -u rag/
 }
 ```
 
-### 9.4 광고 맥락 확장 필드
+### 9.5 광고 맥락 확장 필드
 
 기존 광고 정보 및 주장 구조를 유지하면서 다음 선택적 필드를 활용할 수 있습니다.
 
@@ -225,10 +258,9 @@ Get-Content tests/sample_baby_analysis.json -Raw -Encoding UTF8 | python -u rag/
 | conditions | 현재 주장에 직접 연결된 조건 목록   |
 
 개별 주장에 연결된 시험 정보만 해당 주장 검증에 활용하여 다른 시험 조건이 혼합되는 것을 방지합니다.
-
 확장 필드가 없는 기존 입력 데이터도 처리할 수 있습니다.
 
-해당 확장 규격은 Backend C의 모의 입력 테스트를 기준으로 작성되었으며, Backend B 및 Express 서버와의 최종 연동 규격은 별도의 협의와 검증이 필요합니다.
+기존 확장 규격과 JSON 응답 구조를 유지합니다. 최신 변경 사항을 반영한 전체 서비스의 최종 통합 검증은 별도로 필요합니다.
 
 ## 10. 근거자료 및 검색 구조
 
@@ -236,19 +268,19 @@ Get-Content tests/sample_baby_analysis.json -Raw -Encoding UTF8 | python -u rag/
 
 | 항목                   | 설정값        |
 | ---------------------- | ------------- |
-| 근거자료 수            | 60개          |
-| 데이터베이스 레코드 수 | 60개          |
+| 근거자료 수            | 78개          |
+| 데이터베이스 레코드 수 | 78개          |
 | 임베딩 차원            | 768           |
 | 검색 방식              | 코사인 유사도 |
-| 기본 검색 Top-K        | 3             |
-| 광고 맥락 검색 Top-K   | 3             |
+| 기본 검색 Top-K        | 10            |
+| 광고 맥락 검색 Top-K   | 10            |
 | 보조 검색 Top-K        | 2             |
 | 최소 유사도            | 0.65          |
 | Temperature            | 0.1           |
 
 Top-K는 개별 검색에 적용되는 설정값입니다.
 
-광고 맥락 검색 및 보조 검색 결과를 병합하므로 최종 검색 자료의 수는 3개를 초과할 수 있습니다.
+검색 결과를 병합하고 재순위화한 뒤 ID 및 URL 중복을 제거하여 최종 최대 5개를 Gemini에 전달합니다. 제품명 일치 시 0.15, 브랜드명 일치 시 0.05의 가중치를 부여합니다. 순위 점수는 코사인 유사도 자체가 아니므로 1을 초과할 수 있습니다.
 
 ### 10.2 근거자료 구성
 
@@ -280,7 +312,7 @@ Top-K는 개별 검색에 적용되는 설정값입니다.
 
 검색 결과는 근거자료 ID를 기준으로 중복을 제거하여 병합합니다.
 
-기본 주장 검색 결과를 우선 유지하며, 추가적인 맥락 검색 결과와 보조 검색 결과를 결합합니다.
+기본 주장 검색 결과와 맥락 및 보조 검색 결과를 결합한 후 제목과 발행기관에 나타난 제품명 및 브랜드명을 기준으로 재순위화합니다.
 
 ### 10.4 광고 자체 정보 검토
 
@@ -302,7 +334,7 @@ Top-K는 개별 검색에 적용되는 설정값입니다.
 
 ## 11. 기능 및 자동화 테스트
 
-### 11.1 자동화 테스트
+### 11.1 기존 자동화 테스트 (41개 기준)
 
 ```powershell
 python -m pytest tests/ -v
@@ -418,7 +450,40 @@ python -m pytest tests/ -v
 
 또한 JSON 결과를 파일로 저장하고 파싱하여 출처의 제목, 발행기관, 발행연도 및 URL 필드가 정상적으로 반환되는 것을 확인하였습니다.
 
+### 11.7 최신 자동화 테스트 및 통합 검증
+
+```powershell
+python -m pytest tests -q
+```
+
+| 항목        |   결과 |
+| ----------- | -----: |
+| 전체 테스트 |   65개 |
+| 성공        |   65개 |
+| 실패        |    0개 |
+| 실행 시간   | 1.13초 |
+
+기존 기능에 더하여 웹 검색 필터링, 웹 참고자료 보완 및 API 장애 대응 관련 테스트를 수행하였습니다. 테스트 통과율은 광고 판정 정확도를 의미하지 않습니다.
+
+에이스노 멀티 비타민 젠틀 퓨리파잉 클렌저의 광고 주장 9개를 담은 모의 입력으로 최신 RAG 통합 실행을 확인하였습니다.
+
+| 광고 주장               | 판정         | 추가 웹 자료 수 |
+| ----------------------- | ------------ | --------------: |
+| 모공 속 노폐물 제거     | UNVERIFIABLE |               0 |
+| 세안 후 촉촉함          | UNVERIFIABLE |               2 |
+| 피부 저자극 테스트      | UNVERIFIABLE |               3 |
+| 민감성 피부 적합 테스트 | UNVERIFIABLE |               0 |
+| EWG 그린등급            | UNVERIFIABLE |               3 |
+| 이브비건 인증           | UNVERIFIABLE |               3 |
+| CPNP 인증               | INSUFFICIENT |          미실행 |
+| 피부 톤업               | INSUFFICIENT |          미실행 |
+| 풍부한 거품             | UNVERIFIABLE |               1 |
+
+제품 관련 자료 E068이 9개 주장 모두에서 1순위로 검색되었습니다. 외부 검색은 확인 불가 주장 7개에 대해 실행되었으며 후보 64건 중 12건을 반환하였습니다(주장별 합산, 중복 포함). 최종 JSON은 success: true로 반환되었습니다. 검색 순위 및 자료 수는 근거의 독립성이나 정확성을 보장하지 않습니다.
+
 ## 12. 성능 평가
+
+12.1~12.7은 기존 60개 이하 데이터베이스를 활용한 과거 실험 기록입니다.
 
 ### 12.1 실험 환경
 
@@ -534,6 +599,18 @@ python -u tests/compare_rag.py
 
 실험 결과는 `tests/comparison_result.json`에 저장됩니다.
 
+### 12.8 최신 병렬 처리 성능 측정 (78개 근거자료)
+
+| 실행 방식                       | RAG 전체 처리 시간 |
+| ------------------------------- | -----------------: |
+| 기존 순차 검증                  |            57.23초 |
+| 3개 병렬 검증                   |            20.78초 |
+| 최종 2개 병렬 검증 및 장애 대응 |            26.06초 |
+
+최종 실행에서 병렬 검증은 22.36초, 외부 웹 검색은 3.70초, PowerShell 전체 실행은 27.40초였습니다. 기존 순차 실행 대비 RAG 처리 시간이 31.17초(약 54.5%) 감소하였습니다.
+
+각 수치는 동일한 9개 주장에 대한 개별 실행 기록이며 반복 측정 평균이 아닙니다. 3개 병렬 실행 중 API 오류로 전체 실행이 실패한 사례가 있어 최종 동시 검증 수를 2개로 조정하였습니다. 최신 성공 실행에서 오류가 발생하지 않았으므로 해당 실행만으로 장애 대응 성능을 입증할 수는 없습니다. Backend B, Express 및 프론트엔드 통신 시간은 포함하지 않습니다.
+
 ## 13. 주요 파일 구성
 
 | 파일                            | 역할                              |
@@ -546,6 +623,7 @@ python -u tests/compare_rag.py
 | rag/retriever.py                | 벡터 기반 근거자료 검색           |
 | rag/ad_context.py               | 광고 맥락 분석 및 시험 정보 검토  |
 | rag/verifier.py                 | Gemini 기반 광고 주장 검증        |
+| rag/web_search.py               | Tavily 외부 검색 및 필터링        |
 | rag/schemas.py                  | 검증 결과 데이터 구조 정의        |
 | rag/run_rag.py                  | 전체 RAG 검증 실행 및 JSON 입출력 |
 | data/evidence.json              | 외부 근거자료 데이터셋            |
@@ -554,6 +632,10 @@ python -u tests/compare_rag.py
 | tests/test_rag.py               | 기본 RAG 기능 테스트              |
 | tests/test_retry.py             | API 재시도 테스트                 |
 | tests/test_ad_context.py        | 광고 맥락 분석 테스트             |
+| tests/test_web_search.py        | 외부 검색 필터링 테스트           |
+| tests/test_web_supplement.py    | 외부 검색 보완 테스트             |
+| tests/sample_web_analysis.json  | 외부 검색 통합 테스트 입력        |
+| tests/sample_full_analysis.json | 광고 주장 9개 통합 테스트 입력    |
 | tests/sample_analysis.json      | 기존 광고 테스트 입력             |
 | tests/sample_baby_analysis.json | 영유아 광고 모의 테스트 입력      |
 | tests/compare_rag.py            | RAG 적용 전후 비교 실험           |
@@ -579,7 +661,11 @@ python -u tests/compare_rag.py
 - 외부 API의 응답 지연 및 사용량 제한에 영향을 받을 수 있습니다.
 - 생성형 AI의 특성상 동일한 입력에도 판정이나 설명이 달라질 수 있습니다.
 - 영유아 광고 테스트는 Backend B의 실제 출력이 아닌 모의 JSON을 사용하였습니다.
-- 광고 분석 AI 및 Express 서버와의 실제 통합 검증이 필요합니다.
+- 최신 변경 사항을 반영한 광고 분석 AI 및 Express 서버와의 전체 통합 검증이 필요합니다.
+- 외부 웹 검색 결과에는 브랜드명만 일치하는 쇼핑몰 자료나 홍보성 기사가 포함될 수 있습니다.
+- 외부 웹 검색 결과는 판정을 변경하지 않으며 독립적인 검증 근거로 확인되지 않았습니다.
+- 현재 외부 검색은 UNVERIFIABLE에 한정되며 INSUFFICIENT에는 실행하지 않습니다.
+- API 사용량 제한 및 데이터베이스 장애에 대한 대응은 추가 검증이 필요합니다.
 - 전체 서비스의 60초 이내 응답을 보장하지 않습니다.
 
 ### 14.2 향후 개선 방향
@@ -592,7 +678,8 @@ python -u tests/compare_rag.py
 - 특정 제품의 시험성적서 및 인증자료 검색 기능 확장
 - 시험 정보가 없는 광고의 맞춤형 소비자 안내 개선
 - 검증 목적 분류 및 판정 기준의 코드 수준 검증
-- 광고 주장 병렬 처리를 통한 응답 시간 개선
+- 병렬 처리 동시성 및 API 장애 대응 최적화
+- 외부 웹 자료의 주장 단위 관련성 및 출처 독립성 검증 강화
 - 반복 실험을 통한 판정 일관성 및 응답 시간 평가
 - Backend A, B, C 통합 테스트 및 전체 서비스 응답 시간 측정
 

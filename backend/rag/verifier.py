@@ -25,14 +25,14 @@ else:
 
 
 if __package__:
-    from .retriever import search_evidence
+    from .retriever import search_evidence, rerank_evidence
     from .schemas import (
         VerificationResponse,
         EvidenceSource,
         VerifiedClaim
     )
 else:
-    from retriever import search_evidence
+    from retriever import search_evidence, rerank_evidence
     from schemas import (
         VerificationResponse,
         EvidenceSource,
@@ -63,6 +63,10 @@ PROMPT = (
     BASE_DIR / "prompts" / "verification.txt"
 ).read_text(encoding="utf-8-sig")
 
+class GeminiVerificationError(RuntimeError):
+    """Gemini API 장애로 광고 검증을 완료하지 못한 경우."""
+    pass
+
 def generate_with_retry(input_data, max_attempts=2):
 
     for attempt in range(1, max_attempts + 1):
@@ -84,15 +88,17 @@ def generate_with_retry(input_data, max_attempts=2):
 
         except errors.APIError as e:
 
-            # 일시적인 서버 오류만 재시도
-            retryable_codes = {500, 502, 503, 504}
+            retryable_codes = {
+                500, 502, 503, 504
+            }
 
             if e.code not in retryable_codes:
                 raise
 
             if attempt >= max_attempts:
-                raise RuntimeError(
-                    "Gemini 서버 오류로 광고 검증을 완료하지 못했습니다."
+                raise GeminiVerificationError(
+                    f"Gemini API 오류({e.code})로 "
+                    "광고 검증을 완료하지 못했습니다."
                 ) from e
 
             wait_seconds = 2 ** attempt
@@ -106,8 +112,9 @@ def generate_with_retry(input_data, max_attempts=2):
             )
 
             time.sleep(wait_seconds)
+
 def search_contextual_evidence(claim_text, ad=None, claim=None):
-    """광고 주장과 시험 조건을 고려하여 근거자료를 검색합니다."""
+    """광고 맥락 기반 검색 및 제품 관련 근거 우선 정렬."""
 
     ad = ad or {}
     claim = claim or {}
@@ -115,11 +122,11 @@ def search_contextual_evidence(claim_text, ad=None, claim=None):
     # 1. 광고 주장 중심 검색
     primary_results = search_evidence(
         claim_text,
-        top_k=3,
+        top_k=10,
         min_similarity=0.65
     )
 
-    # 2. 광고 맥락을 포함한 검색
+    # 2. 제품 및 광고 맥락 중심 검색
     context_query = build_search_query(
         claim_text,
         ad,
@@ -132,14 +139,17 @@ def search_contextual_evidence(claim_text, ad=None, claim=None):
 
         context_results = search_evidence(
             context_query,
-            top_k=3,
+            top_k=10,
             min_similarity=0.65
         )
 
-    # 3. 시험 조건의 한계를 검토하기 위한 보조 검색
+    # 3. 시험 조건 관련 보조 검색
     review_results = []
 
-    review_queries = build_review_queries(ad, claim)
+    review_queries = build_review_queries(
+        ad,
+        claim
+    )
 
     for query in review_queries:
 
@@ -151,26 +161,36 @@ def search_contextual_evidence(claim_text, ad=None, claim=None):
 
         review_results.extend(results)
 
-    # 4. 검색 결과 병합 및 중복 제거
-    merged = []
-    seen_ids = set()
+    # 4. 검색 결과 병합
+    merged = (
+        primary_results
+        + context_results
+        + review_results
+    )
 
-    # 광고 주장 중심 검색 결과를 우선 보존합니다.
-    for group in (
-        primary_results,
-        context_results,
-        review_results
-    ):
+    # 5. 제품명 및 브랜드 기반 재정렬
+    ranked = rerank_evidence(
+        merged,
+        ad=ad,
+        top_k=5
+    )
 
-        for item in group:
+    # 6. 검색 결과 로그 출력
+    for rank, item in enumerate(ranked, start=1):
 
-            if item["id"] in seen_ids:
-                continue
+        print(
+            f"[SEARCH] {rank}위 | "
+            f"{item['id']} | "
+            f"유사도: {float(item.get('similarity', 0)):.4f} | "
+            f"순위점수: {item['rankingScore']:.4f} | "
+            f"제품일치: {item['productMatch']} | "
+            f"브랜드일치: {item['brandMatch']} | "
+            f"{item.get('title', '제목 없음')}",
+            file=sys.stderr,
+            flush=True
+        )
 
-            seen_ids.add(item["id"])
-            merged.append(item)
-
-    return merged
+    return ranked
 
 
 

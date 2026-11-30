@@ -598,5 +598,185 @@
     "sourceType": "research",
     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2844943/",
     "content": "CONSORT 2010 임상시험 보고 지침은 연구 결과의 외적 타당성과 일반화 가능성을 평가할 때 연구 대상자의 연령, 건강 상태, 참여 기준, 시험 환경, 중재 방법, 평가 지표 및 추적 관찰 기간을 고려하도록 설명한다. 특정 연령이나 건강 상태의 대상자를 중심으로 수행한 시험 결과를 다른 집단에 적용하려면 추가적인 검토가 필요하다. 단기간의 시험 결과만으로 장기간 사용에 따른 안전성을 보장할 수 없다. 무작위 임상시험 보고 지침으로 화장품 시험의 법정 합격 기준이나 최소 시험인원을 규정하는 자료는 아니다."
-}
+},
+  {
+    "id": "E061",
+    "title": "유럽연합 화장품 제품 신고 시스템(CPNP)",
+    "publisher": "European Commission",
+    "year": 2009,
+    "category": "화장품 인증 및 신고",
+    "sourceType": "government",
+    "url": "https://single-market-economy.ec.europa.eu/sectors/cosmetics/cosmetic-product-notification-portal_en",
+    "content": "CPNP(Cosmetic Products Notification Portal)는 유럽연합 화장품 규정 EC No 1223/2009에 따라 유럽 시장에 출시되는 화장품의 정보를 제출하는 온라인 신고 시스템이다. 화장품 책임자 및 해당 유통업자는 제품 정보를 CPNP에 제출해야 한다. CPNP 신고는 제품의 효능이나 안전성을 유럽연합이 인증하거나 승인했다는 의미가 아니다. 따라서 화장품 광고에서 유럽 수출 인증 또는 CPNP 인증 완료라고 표현하는 경우 신고와 인증의 차이를 구분해야 한다. 특정 제품의 실제 신고 완료 여부는 별도의 제품별 신고 자료를 통해 확인해야 한다."
+  },
+  {
+    "id": "E062",
+    "title": "EWG Skin Deep 화장품 및 성분 위해성 평가 기준",
+    "publisher": "Environmental Working Group",
+    "year": 2025,
+    "category": "화장품 성분 안전성",
+    "sourceType": "report",
+    "url": "https://static.ewg.org/upload/pdf/EWGV_LicensingCriteria_PCP.pdf",
+    "content": "EWG Skin Deep은 화장품과 화장품 성분의 잠재적 위해성을 1점에서 10점까지 평가하며 1점과 2점을 그린등급으로 분류한다. 완제품의 위해성 점수는 개별 성분 점수의 단순 평균으로 산정되지 않는다. EWG VERIFIED 기준을 만족하는 그린등급 제품이라 하더라도 모든 구성 성분이 반드시 그린등급이어야 하는 것은 아니다. 따라서 제품에 사용된 모든 성분이 EWG 그린등급이라는 광고 주장을 검증하려면 해당 제품의 전성분 목록과 각 성분의 실제 등급을 개별적으로 확인해야 한다."
+  },
+  {
+    "id": "E063",
+    "title": "EWG Skin Deep 위해성 점수와 연구자료 충분성 평가",
+    "publisher": "Environmental Working Group",
+    "year": null,
+    "category": "화장품 성분 안전성",
+    "sourceType": "report",
+    "url": "https://www.ewg.org/skindeep/understanding_skin_deep_ratings/",
+    "content": "EWG Skin Deep은 화장품 및 성분을 평가할 때 잠재적 위해성 점수와 연구자료의 충분성을 별도로 평가한다. 위해성 점수는 알려져 있거나 의심되는 성분의 위해성을 반영하고, 연구자료 충분성은 공개된 과학적 연구의 범위를 반영한다. 낮은 위해성 점수만으로 충분한 안전성 연구가 수행되었다고 판단할 수 없다. 따라서 EWG 그린등급 성분 사용이나 유해 성분이 없다는 광고 표현만으로 특정 화장품의 절대적인 안전성, 무자극 또는 민감성 피부 적합성이 입증되었다고 판단할 수 없다."
+  },
+  {
+    "id": "E064",
+    "title": "피부 장벽을 고려한 세정제 제형 연구",
+    "publisher": "Dermatology Research and Practice",
+    "year": 2012,
+    "category": "세정제 효능 및 피부 장벽",
+    "sourceType": "research",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/22927835/",
+    "content": "피부 세정제에 사용되는 계면활성제는 피부의 오염물질을 제거하는 데 기여하지만 세정 과정에서 피부 구성 성분을 제거하거나 각질층에 잔류하여 피부 장벽 기능을 저하시킬 수 있다. 계면활성제와 피부의 상호작용을 줄이도록 설계된 제형은 세정 효과를 유지하면서 피부 장벽 손상을 줄일 가능성이 있다. 따라서 모공 속 노폐물 제거, 피부 세정력, 세안 후 보습 및 저자극 효과는 세정제의 구체적인 제형에 따라 달라질 수 있다. 본 연구는 특정 에이스노 클렌저의 세정력이나 보습 효과를 직접 검증한 연구가 아니다."
+  },
+  {
+    "id": "E065",
+    "title": "피부 세정 과정에서 pH가 피부 자극에 미치는 영향",
+    "publisher": "International Journal of Cosmetic Science",
+    "year": 2021,
+    "category": "세정제 저자극 및 피부 안전성",
+    "sourceType": "research",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/34137035/",
+    "content": "피부 세정제의 pH와 피부 자극 사이의 관계를 확인하기 위해 전완부 통제 적용시험을 수행하였다. 연구 결과 음이온성 계면활성제를 주로 사용하는 일부 세정제에서는 피부와 유사한 pH 조건에서도 중성 pH 조건보다 피부 건조와 자극이 증가할 수 있었다. 세정제의 저자극성은 pH뿐만 아니라 계면활성제 및 기타 구성 성분과 피부 각질층의 상호작용에 따라 결정된다. 따라서 약산성 세정제라는 사실만으로 피부 저자극, 세안 후 당김 방지 또는 민감성 피부 안전성이 보장되지는 않는다."
+  },
+  {
+    "id": "E066",
+    "title": "민감성 피부 대상 고분자 계면활성제 기반 거품 세정제의 효능 및 내약성 연구",
+    "publisher": "Journal of Drugs in Dermatology",
+    "year": 2024,
+    "category": "민감성 피부 및 세정제 임상시험",
+    "sourceType": "research",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/39361686/",
+    "content": "습진 및 아토피 피부염, 주사, 여드름 또는 화장품 불내성으로 민감성 피부를 가진 대상자 85명에게 고분자 계면활성제 기반 거품형 젤 세정제를 4주간 사용하도록 하였다. 연구 결과 2주 및 4주 시점에서 피부 따가움, 가려움, 화끈거림, 당김 및 전반적인 피부 민감성이 유의하게 감소하였다. 해당 시험 세정제는 풍부한 거품과 편안한 사용감을 제공하였다. 다만 연구 결과는 시험에 사용된 특정 세정제에 해당하며 다른 제품의 보습, 풍부한 거품 생성, 저자극 시험 완료 또는 민감성 피부 적합성을 직접 입증하지 않는다."
+  },
+  {
+    "id": "E067",
+    "title": "나이아신아마이드의 피부 색소침착 감소 및 멜라노솜 전달 억제 효과",
+    "publisher": "British Journal of Dermatology",
+    "year": 2002,
+    "category": "나이아신아마이드 및 피부 밝기 개선",
+    "sourceType": "research",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/12100180/",
+    "content": "나이아신아마이드의 피부 색소침착 및 피부 밝기 개선 효과를 평가하기 위해 세포 실험과 인체적용시험을 수행하였다. 색소침착이 있는 대상자 18명을 대상으로 5% 나이아신아마이드 함유 보습제를 평가하고, 얼굴이 태닝된 대상자 120명을 대상으로 2% 나이아신아마이드와 자외선차단제를 포함한 처치군 등을 비교하였다. 연구 결과 나이아신아마이드는 멜라노솜 전달을 억제하였으며 4주 사용 후 색소침착 감소와 피부 밝기 개선 효과가 관찰되었다. 해당 연구는 피부에 도포하여 사용하는 제형에 관한 것으로 씻어내는 클렌저의 즉각적인 피부 톤업 효과를 직접 입증하지 않는다."
+  },
+  {
+    "id": "E068",
+    "title": "에이스노 멀티 비타민 젠틀 퓨리파잉 클렌저 수출용 제품 정보",
+    "publisher": "ASNO / GobizKOREA",
+    "year": null,
+    "category": "클렌저 제품 정보",
+    "sourceType": "manufacturer",
+    "url": "https://www.gobizkorea.com/mobile/mobileGoodsDetail.do?goods_no=GS2023020725961",
+    "content": "에이스노(ASNO) 멀티 비타민 젠틀 퓨리파잉 클렌저 150ml에 관한 공급기업 등록 자료이다. 공급기업은 비타민 C, B3, B5, 나이아신아마이드, 베타인, 알란토인 및 병풀추출물을 주요 성분으로 설명하며 모공 노폐물 제거, 세안 후 보습감, 저자극, 피부 밝기 및 풍부한 거품 생성 효과를 표방한다. EVE VEGAN 인증 항목에 2022년 12월 22일이라는 날짜가 표시되어 있으며 유럽 CPNP 절차 완료를 주장한다. 이 자료는 공급기업의 제품 설명이며 독립적인 임상시험 결과나 인증기관의 인증서 원본은 아니다."
+  },
+  {
+    "id": "E069",
+    "title": "유럽연합 화장품 광고 주장 입증 공통 기준",
+    "publisher": "European Commission",
+    "year": 2013,
+    "category": "화장품 광고 규제",
+    "sourceType": "government",
+    "url": "https://eur-lex.europa.eu/eli/reg/2013/655/oj",
+    "content": "유럽연합 규정 No 655/2013은 화장품 광고 주장에 대한 법적 준수, 진실성, 근거 충분성, 정직성 등의 기준을 규정한다. 화장품이 유럽연합 관할기관의 승인 또는 허가를 받았다는 인상을 주는 주장은 허용되지 않는다. 특정 성분의 효능을 완제품의 효능으로 확대하려면 유효한 함량 및 제품 관련 연구 등 적절한 근거가 필요하다. 광고에서 주장하는 제품 성능은 확보된 근거의 범위를 초과해서는 안 된다. CPNP 신고와 제품 효능 및 안전성 인증을 구분하는 데 활용할 수 있다."
+  },
+  {
+    "id": "E070",
+    "title": "화장품 비건 표시 및 광고 안내서",
+    "publisher": "대한화장품협회",
+    "year": 2025,
+    "category": "비건 화장품 광고",
+    "sourceType": "report",
+    "url": "https://kcia.or.kr/home/notice/notice.php?no=16532&type=view",
+    "content": "대한화장품협회는 2025년 1월 13일 화장품 비건 표시 및 광고 안내서 마련을 공지하였다. 해당 안내서는 화장품의 비건에 대한 정의와 기준을 제시하여 소비자에게 올바른 정보를 제공하고 화장품 표시 및 광고에 필요한 최소한의 요건을 제시하는 것을 목적으로 한다. 이 공지만으로 특정 제품이 EVE VEGAN 인증을 취득하였는지 확인할 수 없다. 제품별 인증기관, 인증 대상 및 유효기간은 별도의 인증자료를 통해 검증해야 한다."
+  },
+  {
+    "id": "E071",
+    "title": "베타인의 계면활성제 피부 자극 감소 효과 연구",
+    "publisher": "Skin Research and Technology",
+    "year": 2003,
+    "category": "베타인 및 피부 저자극",
+    "sourceType": "research",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/12535285/",
+    "content": "건강한 대상자 21명을 대상으로 sodium lauryl sulphate와 cocamidopropyl betaine의 피부 자극에 대한 베타인의 영향을 평가하였다. 전완부에 24시간 첩포시험을 시행하고 경피수분손실량, 전기적 임피던스, 육안 평가 및 조직학적 반응을 측정하였다. 두 계면활성제에 베타인을 첨가했을 때 자극 반응이 감소하였다. 베타인은 세정제의 자극을 줄이는 데 기여할 가능성이 있으나 시험 조건과 성분 농도가 다른 완제품의 저자극성이나 민감성 피부 안전성을 직접 입증하지 않는다."
+  },
+  {
+    "id": "E072",
+    "title": "덱스판테놀의 피부 장벽 및 각질층 수분 개선 효과",
+    "publisher": "Arzneimittel-Forschung",
+    "year": 2000,
+    "category": "판테놀 및 피부 보습",
+    "sourceType": "research",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/10965426/",
+    "content": "덱스판테놀의 피부 장벽 개선 효과를 무작위 이중맹검 위약 대조 인체시험으로 평가하였다. 서로 다른 두 종류의 친유성 제형을 사용하여 7일간 피부에 적용한 결과 각질층 수분량 증가 및 경피수분손실량 감소가 관찰되었다. 덱스판테놀은 피부 장벽 안정화와 수분 유지에 기여할 가능성이 있다. 다만 본 연구는 피부에 도포하는 제형에 관한 연구로 씻어내는 클렌저에 포함된 비타민 B5 관련 성분의 보습 효과를 직접 입증하지 않는다."
+  },
+  {
+    "id": "E073",
+    "title": "세정제가 피부 장벽에 미치는 영향과 순한 세정 기술",
+    "publisher": "Dermatologic Therapy",
+    "year": 2004,
+    "category": "세정제 보습 및 피부 장벽",
+    "sourceType": "research",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/14728695/",
+    "content": "세정제에 포함된 일부 계면활성제는 피부 단백질과 지질에 영향을 주어 세안 후 당김, 건조, 가려움 및 피부 자극을 유발할 수 있다. 피부 구성 성분과의 상호작용이 적은 계면활성제를 사용하거나 보습 성분을 포함하는 제형은 이러한 영향을 줄일 수 있다. 세정 후 피부 수분 유지 및 사용감은 계면활성제의 종류, 제형 및 보습 성분 전달 특성에 따라 달라진다. 특정 클렌저의 세안 후 당김 방지나 보습 효과를 입증하려면 실제 완제품을 대상으로 한 시험자료가 필요하다."
+  },
+  {
+    "id": "E074",
+    "title": "저자극 화장품의 알레르기 관련 표시 안내",
+    "publisher": "U.S. Food and Drug Administration",
+    "year": null,
+    "category": "저자극 및 민감성 피부 광고",
+    "sourceType": "government",
+    "url": "https://www.fda.gov/cosmetics/resources-consumers-cosmetics/cosmetics-safety-qa-hypoallergenic",
+    "content": "미국 FDA는 hypoallergenic이라는 표현을 사용하는 화장품이 다른 화장품보다 알레르기 반응을 적게 일으킨다고 제조업체가 주장하는 제품이라고 설명한다. 미국에는 해당 표현의 사용을 규율하는 연방 차원의 통일된 기준이나 정의가 없으며 제조업체가 이 표현을 사용하기 위해 FDA에 별도의 입증자료를 제출하도록 요구하지 않는다. 따라서 해당 표시 자체가 임상시험이나 피부 안전성의 독립적인 증명을 의미하지 않는다. 알레르기 유발 가능성과 일반적인 피부 자극은 서로 구분해야 한다."
+  },
+  {
+    "id": "E075",
+    "title": "화장품의 알레르기 유발 성분과 민감성 피부 주의사항",
+    "publisher": "U.S. Food and Drug Administration",
+    "year": null,
+    "category": "화장품 알레르기 및 성분 안전성",
+    "sourceType": "government",
+    "url": "https://www.fda.gov/cosmetics/cosmetic-ingredients/allergens-cosmetics",
+    "content": "미국 FDA는 화장품에 사용되는 향료, 보존제, 색소 및 일부 금속 성분 등이 민감한 개인에게 알레르기 반응을 일으킬 수 있다고 안내한다. 미국에서 hypoallergenic, fragrance-free, for sensitive skin 등의 표현에는 통일된 연방 기준이나 정의가 없다. 소비자는 이러한 표현만으로 제품의 안전성을 판단하기보다 제품의 실제 성분과 개인의 알레르기 유발 요인을 확인해야 한다. 특정 유해 성분의 부재는 모든 사용자에 대한 무자극이나 안전성을 보장하지 않는다."
+  },
+  {
+    "id": "E076",
+    "title": "미국 FDA 화장품 표시 및 효능 주장 기준",
+    "publisher": "U.S. Food and Drug Administration",
+    "year": null,
+    "category": "화장품 효능 광고 규제",
+    "sourceType": "government",
+    "url": "https://www.fda.gov/cosmetics/cosmetics-labeling/cosmetics-labeling-claims",
+    "content": "미국 FDA는 화장품 표시 및 광고 주장이 사실에 부합하고 소비자를 오인시키지 않아야 한다고 설명한다. 일반적인 화장품 표시 문구는 출시 전에 FDA의 승인을 받도록 요구되지 않는다. 질병의 치료 또는 예방이나 인체 구조 또는 기능의 변화를 표방하는 제품에는 미국 의약품 규정이 적용될 수 있다. 미국 시장에 제품을 출시하거나 관련 신고 절차를 완료하였다는 사실만으로 FDA가 해당 화장품의 효능을 승인하였다고 판단할 수 없다."
+  },
+  {
+    "id": "E077",
+    "title": "화장품에 사용되는 알킬 베타인 계열 성분의 안전성 평가",
+    "publisher": "International Journal of Toxicology",
+    "year": 2018,
+    "category": "화장품 계면활성제 안전성",
+    "sourceType": "research",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/29761731/",
+    "content": "Cosmetic Ingredient Review 전문가 위원회는 화장품에 사용되는 11종의 알킬 베타인 계열 성분에 대한 안전성을 평가하였다. 해당 성분은 피부 및 모발 컨디셔닝제, 세정용 계면활성제 등의 목적으로 사용된다. 전문가 위원회는 현재의 사용 방식과 사용 농도에서 자극을 일으키지 않도록 제형화하는 조건으로 안전하다고 판단하였다. 안전성 평가는 사용 농도와 제형을 전제로 하며 모든 제품의 무자극을 의미하지 않는다. 알킬 베타인 계열과 일반 베타인을 동일한 성분으로 간주해서는 안 된다."
+  },
+  {
+    "id": "E078",
+    "title": "코카미도프로필베타인의 피부 자극 및 접촉 알레르기",
+    "publisher": "Dermatitis",
+    "year": 2008,
+    "category": "세정제 성분 및 접촉성 피부염",
+    "sourceType": "research",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/18627690/",
+    "content": "코카미도프로필베타인(CAPB)은 샴푸, 클렌저, 액상 비누 등 다양한 제품에서 사용되는 양쪽성 계면활성제이다. 상대적으로 순한 세정 성분으로 사용되지만 지연형 과민반응 및 접촉성 피부염 사례가 보고되었다. 제조 과정에서 발생하는 일부 불순물이 감작에 관여할 가능성이 제시되었다. 순한 계면활성제를 사용한다는 사실만으로 모든 사용자에게 자극이나 알레르기 반응이 발생하지 않는다고 판단할 수 없다. CAPB와 일반 베타인은 서로 다른 성분이므로 제품의 실제 전성분 확인이 선행되어야 한다."
+  }
 ]
