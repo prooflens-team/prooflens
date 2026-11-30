@@ -63,7 +63,7 @@ def test_quota_error_does_not_verify_later_claims(monkeypatch):
     def fake_verify(**kwargs):
         calls.append(kwargs["claim_id"])
         if kwargs["claim_id"] == "c1":
-            return {"status": "INSUFFICIENT"}
+            return {"id": "c1", "status": "INSUFFICIENT"}
         raise _api_error(429)
 
     monkeypatch.setattr("rag.run_rag.verify_claim", fake_verify)

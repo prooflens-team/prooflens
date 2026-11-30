@@ -1,14 +1,14 @@
-import sys
 import json
+import sys
 import time
 
 from google.genai import errors
 
 if __package__:
-    from .verifier import verify_claim
+    from .verifier import verify_claim, GeminiVerificationError
     from .ad_context import review_ad_context, split_ad_review
 else:
-    from verifier import verify_claim
+    from verifier import verify_claim, GeminiVerificationError
     from ad_context import review_ad_context, split_ad_review
 
 CLAIM_METADATA = (
@@ -56,7 +56,6 @@ def validate_input(data):
         if not isinstance(claim_text, str) or not claim_text.strip():
             raise ValueError("광고 주장 내용이 올바르지 않습니다.")
 
-        # 선택적 신규 필드 검증
         for field in ("testIds", "sourceIds"):
 
             value = claim.get(field)
@@ -66,9 +65,7 @@ def validate_input(data):
                 if not isinstance(value, list):
                     raise ValueError(f"{field}는 배열이어야 합니다.")
 
-                if not all(
-                    isinstance(item, str) for item in value
-                ):
+                if not all(isinstance(item, str) for item in value):
                     raise ValueError(
                         f"{field}에는 문자열만 포함할 수 있습니다."
                     )
@@ -120,39 +117,38 @@ def build_check_before_buy(ad, verified_claims, include_date_checks=True):
     statuses = {
         claim["status"]
         for claim in verified_claims
+        if claim.get("summary") != "시스템 오류로 검증하지 못했습니다."
     }
 
     if "INSUFFICIENT" in statuses:
-
         check_before_buy.append(
             "광고에서 제시한 효능 및 안전성 주장과 "
             "사용 조건을 직접 뒷받침하는 시험자료를 확인하세요."
         )
 
     if "CONFLICT" in statuses:
-
         check_before_buy.append(
             "광고 주장과 근거자료 사이의 불일치 내용을 "
             "확인하세요."
         )
 
     if "UNVERIFIABLE" in statuses:
-
         check_before_buy.append(
             "제품의 공식 정보와 추가적인 효능 및 "
             "안전성 실증자료를 확인하세요."
         )
 
     if "SUPPORTED" in statuses:
-
         check_before_buy.append(
             "연구에 사용된 제품, 성분 농도 및 사용 조건이 "
             "실제 구매할 제품과 동일한지 확인하세요."
         )
 
+    if any(c.get("summary") == "시스템 오류로 검증하지 못했습니다." for c in verified_claims):
+        check_before_buy.append("시스템 오류로 검증하지 못한 주장은 다시 분석하세요.")
+
     # 3. 구체적인 광고 주장이 없는 경우
     if not verified_claims:
-
         check_before_buy.append(
             "광고에서 검증할 수 있는 구체적인 "
             "효능 또는 안전성 주장을 찾지 못했습니다."
@@ -186,10 +182,8 @@ def analyze_claims(data):
 
     total_start = time.perf_counter()
 
-    # 1. 모든 입력 검증
+    # 1. 입력 검증
     ad, claims = validate_input(data)
-
-    verified_claims = []
 
     print(
         f"[RAG] 전체 광고 주장 {len(claims)}개 검증 시작",
@@ -197,8 +191,8 @@ def analyze_claims(data):
         flush=True
     )
 
-    # 2. 광고 주장별 검증
-    for claim in claims:
+    # 2. 개별 광고 주장 검증 함수
+    def process_claim(claim):
 
         claim_start = time.perf_counter()
 
@@ -223,7 +217,29 @@ def analyze_claims(data):
             raise_if_cost_stop(error)
             raise
 
-        verified_claims.append(result)
+        except GeminiVerificationError as error:
+
+            print(
+                f"[RAG PARTIAL ERROR] "
+                f"{claim_id}: {error}",
+                file=sys.stderr,
+                flush=True
+            )
+
+            result = {
+                "id": claim_id,
+                "text": claim_text,
+                "status": "UNVERIFIABLE",
+                "summary": "시스템 오류로 검증하지 못했습니다.",
+                "detail": (
+                    "Gemini API의 일시적인 오류로 "
+                    "광고 주장 검증을 완료하지 못했습니다. "
+                    "이는 근거자료가 부족하거나 "
+                    "광고 주장이 허위라는 의미가 아닙니다. "
+                    "잠시 후 다시 분석해 주세요."
+                ),
+                "sources": []
+            }
 
         elapsed = time.perf_counter() - claim_start
 
@@ -234,6 +250,10 @@ def analyze_claims(data):
             flush=True
         )
 
+        return result
+
+    # Sequential execution preserves develop cost-stop semantics.
+    verified_claims = [process_claim(claim) for claim in claims]
     verified_claims = merge_verified_claims(claims, verified_claims)
     _, date_review = split_ad_review(ad)
 
@@ -244,7 +264,7 @@ def analyze_claims(data):
         include_date_checks=False,
     )
 
-    # 4. 최종 결과 구성
+    # 6. 최종 결과 구성
     result = {
         "ad": ad,
         "claims": verified_claims,
@@ -259,7 +279,7 @@ def analyze_claims(data):
         )
     }
 
-    # 5. 전체 RAG 처리 시간 측정
+    # 7. 전체 처리 시간 측정
     total_elapsed = time.perf_counter() - total_start
 
     print(
@@ -274,7 +294,6 @@ def analyze_claims(data):
 def main():
 
     try:
-
         sys.stdin.reconfigure(encoding="utf-8-sig")
         sys.stdout.reconfigure(encoding="utf-8")
 
@@ -290,15 +309,12 @@ def main():
         return 0
 
     except json.JSONDecodeError:
-
         error_message = "올바른 JSON 입력이 아닙니다."
 
     except ValueError:
-
         error_message = "광고 분석 결과의 입력 형식이 올바르지 않습니다."
 
     except TimeoutError:
-
         error_message = "광고 검증 요청 시간이 초과되었습니다."
 
     except Exception as e:

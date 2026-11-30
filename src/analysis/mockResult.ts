@@ -184,7 +184,7 @@ export const mockResult: AnalysisResult = {
       summary: '관련 정보를 충분히 확보하지 못했습니다.',
       detail:
         '"열감 케어"는 측정 기준이 불분명하고 검색 가능한 공식 자료가 없어 비교할 수 없었습니다. (가상 분석)',
-      sources: [], 
+      sources: [],
     },
   ],
 
